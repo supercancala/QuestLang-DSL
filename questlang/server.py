@@ -164,6 +164,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _drain_body(self) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            self.rfile.read(min(length, MAX_BODY))
+
     def _json_body(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
@@ -237,6 +242,7 @@ class Handler(BaseHTTPRequestHandler):
             if action is None and method == "GET":
                 return ok, session_to_json(sid, session)
             if action == "restart" and method == "POST":
+                self._drain_body()
                 session.restart()
                 return ok, session_to_json(sid, session)
             if action == "choose" and method == "POST":

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { AdventureModel } from '../../types/questlang';
+import { AdventureModel, EngineMode } from '../../types/questlang';
+import { EngineService } from '../../services/engineService';
 import {
   RotateCcw,
   ArrowRight,
@@ -16,6 +17,9 @@ interface PlaytestSimulatorProps {
   initialSceneId?: string | null;
   onSelectSceneInEditor?: (line: number) => void;
   isDark: boolean;
+  engineMode?: EngineMode;
+  apiEndpoint?: string;
+  sourceCode?: string;
 }
 
 export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
@@ -23,11 +27,15 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
   initialSceneId,
   onSelectSceneInEditor,
   isDark,
+  engineMode = 'mock',
+  apiEndpoint,
+  sourceCode,
 }) => {
   const [currentSceneId, setCurrentSceneId] = useState<string>('');
   const [history, setHistory] = useState<string[]>([]);
   const [choiceHistory, setChoiceHistory] = useState<{ from: string; label: string; to: string }[]>([]);
   const [turnCount, setTurnCount] = useState<number>(0);
+  const [serverSessionId, setServerSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     if (model) {
@@ -38,6 +46,23 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
       setTurnCount(1);
     }
   }, [model, initialSceneId]);
+
+  // Connect to server session if in API mode
+  useEffect(() => {
+    if (engineMode === 'api' && sourceCode && model) {
+      const service = new EngineService('api', apiEndpoint);
+      service
+        .createSession(sourceCode)
+        .then((session) => {
+          setServerSessionId(session.sessionId);
+        })
+        .catch(() => {
+          setServerSessionId(null);
+        });
+    } else {
+      setServerSessionId(null);
+    }
+  }, [engineMode, sourceCode, model, apiEndpoint]);
 
   const currentScene = model && currentSceneId ? model.scenes[currentSceneId] : null;
 
@@ -57,12 +82,17 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
     }
   }, [currentScene]);
 
-  const handleSelectOption = (target: string, label: string) => {
+  const handleSelectOption = (target: string, label: string, optionIndex?: number) => {
     if (!model || !model.scenes[target]) return;
     setChoiceHistory((prev) => [...prev, { from: currentSceneId, label, to: target }]);
     setHistory((prev) => [...prev, target]);
     setCurrentSceneId(target);
     setTurnCount((c) => c + 1);
+
+    if (serverSessionId && optionIndex !== undefined) {
+      const service = new EngineService('api', apiEndpoint);
+      service.chooseSessionOption(serverSessionId, optionIndex + 1).catch(() => {});
+    }
   };
 
   const handleProceed = (target: string) => {
@@ -80,6 +110,11 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
     setHistory([start]);
     setChoiceHistory([]);
     setTurnCount(1);
+
+    if (serverSessionId) {
+      const service = new EngineService('api', apiEndpoint);
+      service.restartSession(serverSessionId).catch(() => {});
+    }
   };
 
   const handleJumpToHistory = (index: number) => {
@@ -137,6 +172,22 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
           >
             Live Narrative Playtest
           </span>
+          {engineMode === 'api' && (
+            <span
+              className={`px-2 py-0.5 rounded text-[10px] font-sans font-medium border ${
+                serverSessionId
+                  ? isDark
+                    ? 'bg-[#18261E] text-[#86EFAC] border-[#16A34A]/40'
+                    : 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
+                  : isDark
+                  ? 'bg-[#252422] text-[#A8A29E] border-[#2E2C29]'
+                  : 'bg-[#F3F1EC] text-[#78716C] border-[#E5E2DC]'
+              }`}
+              title={serverSessionId ? `Runtime Session: ${serverSessionId}` : 'Using local simulator'}
+            >
+              {serverSessionId ? 'Python Runtime Session' : 'Local Simulation'}
+            </span>
+          )}
         </div>
         <div
           className={`flex items-center space-x-3 ${
@@ -319,7 +370,7 @@ export const PlaytestSimulator: React.FC<PlaytestSimulatorProps> = ({
                     {currentScene.exit.options.map((option, idx) => (
                       <button
                         key={idx}
-                        onClick={() => handleSelectOption(option.target, option.label)}
+                        onClick={() => handleSelectOption(option.target, option.label, idx)}
                         className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-center justify-between group ${
                           isDark
                             ? 'bg-[#1E1D1B] hover:bg-[#252422] border-[#2E2C29] hover:border-[#3D3A36] text-[#F5F5F4]'

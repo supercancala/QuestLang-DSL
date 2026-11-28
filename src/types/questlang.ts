@@ -9,6 +9,7 @@ export interface ValidationError {
   column?: number;
   severity: 'error' | 'warning';
   message: string;
+  code?: string;
 }
 
 export type SceneExit =
@@ -49,3 +50,26 @@ export interface AdventureMetrics {
 }
 
 export type EngineMode = 'mock' | 'api';
+
+export interface SessionEnteredScene {
+  sceneId: string;
+  passages: string[];
+  isEnding: boolean;
+  viaJump: boolean;
+}
+
+export interface SessionOption {
+  number: number;
+  label: string;
+  target: string;
+}
+
+export interface SessionState {
+  sessionId: string;
+  currentScene: string;
+  history: string[];
+  completed: boolean;
+  ending: string | null;
+  entered: SessionEnteredScene[];
+  options: SessionOption[];
+}

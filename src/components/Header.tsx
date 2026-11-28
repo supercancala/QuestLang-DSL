@@ -9,6 +9,7 @@ import {
   PanelRightOpen,
   Sun,
   Moon,
+  Network,
 } from 'lucide-react';
 import { ApiSettingsModal } from './Modals/ApiSettingsModal';
 
@@ -19,6 +20,7 @@ interface HeaderProps {
   onApiEndpointChange: (endpoint: string) => void;
   onValidateAndRun: () => void;
   onExport: () => void;
+  onExportDot?: () => void;
   engineResponse: EngineResponse | null;
   isValidating?: boolean;
   isWorkspaceOpen: boolean;
@@ -34,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
   onApiEndpointChange,
   onValidateAndRun,
   onExport,
+  onExportDot,
   isValidating = false,
   isWorkspaceOpen,
   onToggleWorkspace,
@@ -124,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <strong
                       className={isDark ? 'text-[#F5F5F4]' : 'text-[#1C1917]'}
                     >
-                      Server Mode
+                      Python Engine API
                     </strong>
                   </>
                 )}
@@ -173,6 +176,22 @@ export const Header: React.FC<HeaderProps> = ({
             <Download className="w-3.5 h-3.5 opacity-70" />
             <span className="hidden sm:inline">Export Story</span>
           </button>
+
+          {/* Export Graphviz DOT Button */}
+          {onExportDot && (
+            <button
+              onClick={onExportDot}
+              className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                isDark
+                  ? 'bg-[#252422] hover:bg-[#2E2C29] border-[#2E2C29] text-[#F5F5F4]'
+                  : 'bg-[#FFFFFF] hover:bg-[#FAF9F6] border-[#E5E2DC] text-[#1C1917] shadow-sm'
+              }`}
+              title="Export story map to Graphviz (.dot)"
+            >
+              <Network className="w-3.5 h-3.5 opacity-70" />
+              <span className="hidden xl:inline">Export DOT</span>
+            </button>
+          )}
 
           {/* De-jargonized Primary Action: "Check & Play Story" */}
           <button

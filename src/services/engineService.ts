@@ -1,4 +1,10 @@
-import { AdventureMetrics, AdventureModel, EngineMode, EngineResponse } from '../types/questlang';
+import {
+  AdventureMetrics,
+  AdventureModel,
+  EngineMode,
+  EngineResponse,
+  SessionState,
+} from '../types/questlang';
 import { parseQuestLangMock } from './mockEngine';
 
 export interface ILanguageEngine {
@@ -8,7 +14,7 @@ export interface ILanguageEngine {
 /**
  * EngineService acts as the abstraction layer for QuestLang Studio.
  * UI components only talk to this service, allowing zero-friction swapping between
- * the in-browser mock engine and the Phase 4 real Express/Rust/Node engine.
+ * the in-browser mock engine and the Python textX language engine.
  */
 export class EngineService implements ILanguageEngine {
   private mode: EngineMode = 'mock';
@@ -33,6 +39,10 @@ export class EngineService implements ILanguageEngine {
 
   public setApiEndpoint(endpoint: string): void {
     this.apiEndpoint = endpoint;
+  }
+
+  public getBaseUrl(): string {
+    return this.apiEndpoint.replace(/\/api\/validate\/?$/, '');
   }
 
   public async validateAndParse(source: string): Promise<EngineResponse> {
@@ -66,11 +76,124 @@ export class EngineService implements ILanguageEngine {
           {
             line: 1,
             severity: 'error',
-            message: `Failed to connect to backend engine at "${this.apiEndpoint}": ${errorMessage}. (Ensure Express server is running or switch to Mock mode).`,
+            message: `Failed to connect to backend engine at "${this.apiEndpoint}": ${errorMessage}. (Ensure Python engine server is running with "python -m questlang serve" or switch to Story Preview Mode).`,
           },
         ],
       };
     }
+  }
+
+  /**
+   * Fetch Graphviz DOT representation from engine or generate client-side
+   */
+  public async fetchGraphDot(source: string, fallbackModel?: AdventureModel | null): Promise<string> {
+    if (this.mode === 'api') {
+      try {
+        const url = `${this.getBaseUrl()}/api/graph`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data.dot === 'string') {
+            return data.dot;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not fetch DOT from backend, falling back to client generation', e);
+      }
+    }
+
+    if (fallbackModel) {
+      return EngineService.modelToDot(fallbackModel);
+    }
+
+    return '// No valid adventure model to render graph';
+  }
+
+  /**
+   * Start an interactive server-side session
+   */
+  public async createSession(source: string): Promise<SessionState> {
+    const url = `${this.getBaseUrl()}/api/session`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to create session (${res.status})`);
+    }
+    return res.json();
+  }
+
+  /**
+   * Choose an option in an interactive server-side session
+   */
+  public async chooseSessionOption(sessionId: string, optionNumber: number): Promise<SessionState> {
+    const url = `${this.getBaseUrl()}/api/session/${sessionId}/choose`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ option: optionNumber }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to choose option (${res.status})`);
+    }
+    return res.json();
+  }
+
+  /**
+   * Restart an interactive server-side session
+   */
+  public async restartSession(sessionId: string): Promise<SessionState> {
+    const url = `${this.getBaseUrl()}/api/session/${sessionId}/restart`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to restart session (${res.status})`);
+    }
+    return res.json();
+  }
+
+  /**
+   * Client-side Graphviz DOT generator
+   */
+  public static modelToDot(model: AdventureModel): string {
+    const lines: string[] = [];
+    lines.push('digraph QuestLang {');
+    lines.push('    rankdir=LR;');
+    lines.push('    node [shape=box, style="rounded,filled", fontname="Helvetica"];');
+    lines.push('    edge [fontname="Helvetica", fontsize=10];');
+    lines.push('');
+    for (const [id, scene] of Object.entries(model.scenes)) {
+      const isStart = id === model.startScene;
+      const isConclude = scene.exit.type === 'conclude';
+      let fillcolor = '#F3F4F6';
+      if (isStart) fillcolor = '#DCFCE7';
+      else if (isConclude) fillcolor = '#FEF3C7';
+      lines.push(`    "${id}" [fillcolor="${fillcolor}"];`);
+    }
+    lines.push('');
+    for (const [id, scene] of Object.entries(model.scenes)) {
+      if (scene.exit.type === 'choices') {
+        for (const opt of scene.exit.options) {
+          lines.push(`    "${id}" -> "${opt.target}" [label="${opt.label.replace(/"/g, '\\"')}"];`);
+        }
+      } else if (scene.exit.type === 'jump') {
+        lines.push(`    "${id}" -> "${scene.exit.target}" [style=dashed, label="Proceed"];`);
+      }
+    }
+    lines.push('}');
+    return lines.join('\n');
   }
 
   /**

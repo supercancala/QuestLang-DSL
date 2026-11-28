@@ -151,6 +151,25 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  // Export Graphviz .dot file
+  const handleExportDot = async () => {
+    const title = engineResponse?.model?.title || 'story';
+    const filename =
+      title.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-') + '.dot';
+    const service = new EngineService(engineMode, apiEndpoint);
+    const dotContent = await service.fetchGraphDot(code, engineResponse?.model);
+
+    const blob = new Blob([dotContent], { type: 'text/vnd.graphviz;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   // Sample / file management handlers
   const handleLoadSample = (sampleCode: string) => {
     setCode(sampleCode);
@@ -222,6 +241,7 @@ export const App: React.FC = () => {
         onApiEndpointChange={handleApiEndpointChange}
         onValidateAndRun={handleValidateAndRun}
         onExport={handleExport}
+        onExportDot={handleExportDot}
         engineResponse={engineResponse}
         isValidating={isValidating}
         isWorkspaceOpen={isWorkspaceOpen}
@@ -341,6 +361,9 @@ export const App: React.FC = () => {
                   initialSceneId={playtestTargetScene}
                   onSelectSceneInEditor={handleSelectLine}
                   isDark={isDark}
+                  engineMode={engineMode}
+                  apiEndpoint={apiEndpoint}
+                  sourceCode={code}
                 />
               </div>
             )}

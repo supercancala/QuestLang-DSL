@@ -151,7 +151,7 @@ export const DiagnosticsDrawer: React.FC<DiagnosticsDrawerProps> = ({
               </div>
 
               <div className="flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                <div className="flex items-center space-x-2.5">
+                <div className="flex items-center space-x-2.5 flex-wrap gap-y-1">
                   <span
                     className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-medium border ${
                       isDark
@@ -161,6 +161,22 @@ export const DiagnosticsDrawer: React.FC<DiagnosticsDrawerProps> = ({
                   >
                     Line {item.line}
                   </span>
+                  {item.code && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold tracking-wide border ${
+                        item.severity === 'error'
+                          ? isDark
+                            ? 'bg-[#3D1E1E] text-[#FCA5A5] border-[#5C2E2E]'
+                            : 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]'
+                          : isDark
+                          ? 'bg-[#3D3019] text-[#FDE68A] border-[#5E4B25]'
+                          : 'bg-[#FEF9C3] text-[#854D0E] border-[#FDE047]'
+                      }`}
+                      title={`Diagnostic rule: ${item.code}`}
+                    >
+                      {item.code}
+                    </span>
+                  )}
                   <span className="text-xs font-sans">{item.message}</span>
                 </div>
 

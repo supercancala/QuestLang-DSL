@@ -57,7 +57,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
     } catch (err: unknown) {
       setTestStatus('error');
       const msg = err instanceof Error ? err.message : String(err);
-      setTestMessage(`Could not connect (${msg}). Ensure your backend server is active.`);
+      setTestMessage(`Could not connect (${msg}). Ensure 'python -m questlang serve' is running.`);
     }
   };
 
@@ -158,10 +158,10 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
               >
                 <div className="flex items-center space-x-2 mb-1">
                   <Server className="w-4 h-4 text-[#38bdf8]" />
-                  <span className="font-bold text-sm">Express API Mode</span>
+                  <span className="font-bold text-sm">Python Engine API</span>
                 </div>
                 <p className="text-xs leading-relaxed opacity-85">
-                  Connect to a remote compiler and backend validator in Phase 4.
+                  Connect to local Python textX engine (python -m questlang serve).
                 </p>
               </div>
             </div>
